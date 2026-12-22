@@ -1,44 +1,40 @@
 # AGENTS.md — CPersona × local-search Bridge
 
-## Mission
-Implement a thin, opt-in MCP adapter that associates CPersona's textual memories with assets indexed by local-search. Keep both applications independent. Follow the planning documents under docs/ before writing runtime code.
+A thin, opt-in MCP adapter that links CPersona's text memories to assets indexed by local-search. Both applications stay independent. README.md holds the current status and what is unverified; docs/05 and docs/06 are plans.
 
-## Mandatory reading order
-1. README.md — current status and scope.
-2. docs/01-requirements.md — requirements and out-of-scope.
-3. docs/02-architecture.md — service and trust boundaries.
-4. docs/03-data-model.md — persistent identifiers and invariants.
-5. docs/04-interfaces.md — MCP and provider contracts.
-6. docs/05-delivery-plan.md and docs/06-tickets.md — execution order and acceptance.
-7. docs/07-evaluation.md, docs/08-security-operations.md and docs/09-decisions.md — evidence and policy.
+## Read before changing
+Read the documents for the area you change, before changing it. Skip the other rows.
 
-## Source repositories and boundaries
-- CPersona fork: https://github.com/pippirium/CPersona. This is the user's experimental fork; never push or open PRs to https://github.com/Cloto-dev/CPersona. Never update the user's live memory database or MCP client configuration during development.
-- local-search: https://github.com/pippirium/local-search. Currently a personal/private project. Do not vendor or copy its proprietary implementation; rely on documented HTTP APIs. Never change its local-only listener, security guard, or read-only behavior as a shortcut.
-- All changes outside this bridge repository require a separate explicit user instruction. Planning tasks labelled LS/CP are proposals, not permission to modify the other repositories.
+| Area | Read first |
+| --- | --- |
+| Trust boundary, file access, media fetch, HTTP client, configuration, logging | `docs/08-security-operations.md`, `docs/12-threat-model-media-policy.md` |
+| MCP tools, errors, provider HTTP calls | `docs/04-interfaces.md`, `docs/10-contract-audit.md` |
+| Image input, staging, discovery, provenance | `docs/19-image-input-contract.md` and the first row |
+| IDs, scope, SQLite schema, migrations, locator states | `docs/03-data-model.md`, `docs/11-id-schema-scope.md` |
+| New features, scope, component ownership | `docs/01-requirements.md`, `docs/02-architecture.md`, `docs/09-decisions.md` |
+| Planned tickets | `docs/06-tickets.md` (its section), `docs/05-delivery-plan.md` (order) |
+| Evaluation, runs with real processes or models | `docs/07-evaluation.md`, `eval/README.md`, `docs/20-img09-three-process-acceptance.md`, `docs/21-real-gemma-three-process.md` |
+| Install, backup, upgrade, release | `operations/RUNBOOK.md`, `operations/RELEASE-CHECKLIST.md` |
+
+## Repository boundaries
+- CPersona work targets only the user's fork, `pippirium/CPersona`. Never push or open a PR to `Cloto-dev/CPersona`.
+- Never update the user's live memory database or MCP client configuration during development.
+- `pippirium/local-search` is private: use its documented HTTP API, never vendor or copy its implementation, and never change its local-only listener, security guard or read-only behavior as a shortcut.
+- Any change outside this repository needs a separate, explicit user instruction. LS and CP tasks are proposals, not permission.
 
 ## Runtime invariants
-- The default MCP interface is local stdio. Do not expose a network listener or disable either system's authentication/Host/Origin controls by default.
-- CPersona's ordinary recall/reconstruct must remain text plus asset references. Never automatically inline image bytes or send images without an explicit get_asset request.
-- Do not run a generation LLM for storage, search or evaluation; do not send sensitive material to external APIs.
-- Do not modify or delete the user's source files. Asset storage is opt-in; managed copies, if introduced, live under a dedicated configured root.
-- Bridge SQLite is metadata only. Local-search continues to own its SQLite ledger and LanceDB. No direct mutation of other databases.
-- Do not treat caller-provided agent_id/project_id/channel as security authentication. Document and test the actual trust boundary.
-- An unknown or stale file mapping is unavailable, not a license to return another file. Never resolve arbitrary user-provided filesystem paths through get_asset.
-- No private paths, search strings, image bytes, original text, tokens or credentials in logs, commits, issues or fixture files.
+- The default MCP interface is local stdio. Do not by default expose a network listener or disable either system's authentication, Host or Origin controls.
+- CPersona's ordinary recall/reconstruct returns text plus asset references. Never inline image bytes automatically or send images without an explicit `get_asset` request.
+- Run no generation LLM for storage, search or evaluation. Send no sensitive material to external APIs.
+- Do not modify or delete the user's source files. Asset storage is opt-in; managed copies live under a dedicated configured root.
+- Bridge SQLite is metadata only. local-search owns its SQLite ledger and LanceDB. Never mutate another application's database directly.
+- Caller-provided `agent_id`, `project_id` and `channel` are not authentication. Document and test the actual trust boundary.
+- An unknown or stale file mapping is unavailable; never return another file instead. Never resolve arbitrary user-provided filesystem paths through `get_asset`.
+- Put no private paths, search strings, image bytes, original text, tokens or credentials in logs, commits, issues, PRs or fixtures.
 
-## Implementation workflow
-- Work issue by issue, with tests for normal, invalid, and failure paths. No unrequested scope expansions.
-- Every change has a descriptive conventional-commit subject and a body explaining why, the boundaries preserved, and verification; include:
-  Co-authored-by: Codex <codex@openai.com>
-- Prefer one small logical commit per ticket, or multiple commits if they form independently reviewable steps.
-- Reference the corresponding B/LS/CP task ID and link the PR to an Issue when one exists; only use Closes #N for an issue actually completed by that PR.
-- Open PRs against this repository's main branch; merge only when the user explicitly requests it. Squash merge for this planning PR is explicitly authorized.
-- For scope-changing decisions, update docs/09-decisions.md and the relevant specification before implementation.
-- Keep tests isolated: use temp paths, synthetic media, fake HTTP providers and temporary SQLite. Real model tests are opt-in and never run against personal source directories by default.
-
-## Definition of done for an implementation ticket
-Contract and tests updated; error handling and data isolation verified; security invariants preserved; documentation and migration/rollback updated where relevant; PR review performed; status reported with actual commands and results. Do not claim checks ran unless they did.
-
-## Current status
-Development version 0.0.0: stdio MCP with nine tools, opt-in managed import, reconciliation, evaluation CLI and runbook are implemented. No released version exists. An isolated real three-process CPersona/Bridge/provider smoke passed with synthetic media and a fake embedder (docs/16). A real-model synthetic color probe is recorded in docs/17; general retrieval quality, model comparisons and fresh-Mac install remain unverified; README and merged PR evidence track current status.
+## Workflow
+- Work issue by issue, preferably one small commit per ticket. Cite the task ID and link the Issue; use `Closes #N` only if the PR completes it.
+- Use Conventional Commits subjects; the body says why, which boundaries are preserved and how it was verified. Ignore the fixed Codex trailer in docs/05, docs/06 and the PR template: credit the agent that did the work.
+- Before a scope-changing decision is implemented, update `docs/09-decisions.md` and the relevant specification.
+- Test normal, invalid and failure paths with temp paths, synthetic media, fake HTTP providers and temporary SQLite. Real-model tests are opt-in and never use personal source directories by default.
+- There is no CI: run `uv run pytest` (offline). Before finishing, also check error handling, data isolation and these invariants, update contracts, docs and migration/rollback notes, review the PR, and report the commands and results.
